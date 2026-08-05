@@ -1,5 +1,7 @@
 # 💳 End-to-End Credit Risk Modeling Project
 
+[![CI](https://github.com/caueassmann-data/projeto_credito/actions/workflows/ci.yml/badge.svg)](https://github.com/caueassmann-data/projeto_credito/actions/workflows/ci.yml)
+
 This project simulates a complete banking credit analysis pipeline, integrating cloud infrastructure, data engineering, machine learning, and regulatory compliance (LGPD/GDPR principles).
 
 ---
@@ -41,9 +43,9 @@ Standard ML models use a 50% probability cutoff. In the real world of credit, a 
 This project is under active evolution, moving from a standalone modeling pipeline into a small but complete credit-risk platform. Progress so far:
 
 - [x] **Phase 0 — Foundation:** `src/` package layout, `pytest` test suite, `requirements.txt`, reproducible local setup (no cloud credentials required to run).
-- [ ] **Phase 1 — Inference API:** FastAPI service (`/predict`, `/explain`, `/health`) with Pydantic-validated input and auto-generated Swagger docs.
-- [ ] **Phase 2 — Containerization:** multi-stage `Dockerfile` and `docker-compose.yml`.
-- [ ] **Phase 3 — CI/CD:** GitHub Actions workflow running tests, linting, and a Docker build on every push/PR.
+- [x] **Phase 1 — Inference API:** FastAPI service (`/predict`, `/explain`, `/health`) with Pydantic-validated input and auto-generated Swagger docs.
+- [x] **Phase 2 — Containerization:** multi-stage `Dockerfile` and `docker-compose.yml`.
+- [x] **Phase 3 — CI/CD:** GitHub Actions workflow running tests, linting, and a Docker build on every push/PR.
 - [ ] **Phase 4 — LLM explainability:** `/explain-natural` endpoint that turns the technical risk factors into a natural-language explanation for the customer, grounded in a small retrieval-augmented knowledge base (LGPD + credit-policy snippets).
 - [ ] **Phase 5 — Monitoring:** synthetic drift simulation plus a Streamlit dashboard tracking risk-score drift and approval-rate trends over time.
 - [ ] **Phase 6 — Public deploy:** not part of this iteration; the API/Dockerfile are deploy-ready, but provisioning a live cloud endpoint is left as a follow-up.
