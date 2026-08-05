@@ -7,7 +7,7 @@ This project simulates a complete banking credit analysis pipeline, integrating 
 ## 🚀 Project Architecture
 
 The project was built using the following layers:
-1.  **Database (Azure SQL):** Relational storage with 6 tables simulating a banking ecosystem (Customers, Accounts, Transactions, Internal History, External Bureau, and Credit Applications).
+1.  **Database (SQLite by default, Azure SQL optional):** Relational storage with 6 tables simulating a banking ecosystem (Customers, Accounts, Transactions, Internal History, External Bureau, and Credit Applications). The original design targeted Azure SQL exclusively; it's now the opt-in backend (`DB_BACKEND=azure`), with a local SQLite file as the zero-setup default.
 2.  **Data Ingestion:** Generation of 2,000 realistic records using the `Faker` library in Python and optimized ingestion via `fast_executemany`.
 3.  **Feature Engineering:** Data extraction and transformation via SQL and Pandas to create predictive variables.
 4.  **Machine Learning:** Model comparison (XGBoost vs. Random Forest) with 5-fold cross-validation.
@@ -36,6 +36,25 @@ Standard ML models use a 50% probability cutoff. In the real world of credit, a 
 
 ---
 
+## 🗺️ Roadmap
+
+This project is under active evolution, moving from a standalone modeling pipeline into a small but complete credit-risk platform. Progress so far:
+
+- [x] **Phase 0 — Foundation:** `src/` package layout, `pytest` test suite, `requirements.txt`, reproducible local setup (no cloud credentials required to run).
+- [ ] **Phase 1 — Inference API:** FastAPI service (`/predict`, `/explain`, `/health`) with Pydantic-validated input and auto-generated Swagger docs.
+- [ ] **Phase 2 — Containerization:** multi-stage `Dockerfile` and `docker-compose.yml`.
+- [ ] **Phase 3 — CI/CD:** GitHub Actions workflow running tests, linting, and a Docker build on every push/PR.
+- [ ] **Phase 4 — LLM explainability:** `/explain-natural` endpoint that turns the technical risk factors into a natural-language explanation for the customer, grounded in a small retrieval-augmented knowledge base (LGPD + credit-policy snippets).
+- [ ] **Phase 5 — Monitoring:** synthetic drift simulation plus a Streamlit dashboard tracking risk-score drift and approval-rate trends over time.
+- [ ] **Phase 6 — Public deploy:** not part of this iteration; the API/Dockerfile are deploy-ready, but provisioning a live cloud endpoint is left as a follow-up.
+- [ ] **Phase 7 — Promotion:** the architecture diagram below is included, but the LinkedIn post series and CV updates are left as a follow-up, outside the scope of this repository.
+
+**A note on the trained model:** the `models/*.pkl` files were produced by the original (pre-refactor) training run against a specific, unseeded synthetic population. This refactor intentionally reuses those artifacts as-is rather than retraining, so the metrics documented below (and the XGBoost-vs-RandomForest / 15%-threshold narrative) stay accurate. New code (`src/data/generate.py`) is seeded for reproducibility going forward, but regenerating the model is a deliberate, separate action (`python -m src.model.train`), not an automatic side effect of this refactor.
+
+**A fix along the way:** the original CLI simulator computed one derived feature (recent spending trend) with a slightly different formula than the one used to build the training data, and silently defaulted two required fields to zero. Both are fixed by routing every caller through a single canonical module, `src/features/engineering.py`.
+
+---
+
 ## 📄 Transparency Report (Explainability)
 In compliance with **LGPD (Brazilian Data Protection Law)** principles, we developed an explainability module that translates the AI "black box" into clear reasons for the customer, such as:
 1.  External credit bureau scoring.
@@ -46,14 +65,16 @@ In compliance with **LGPD (Brazilian Data Protection Law)** principles, we devel
 
 ## 🛠️ How to Run the Pipeline
 
-Follow the script order to replicate the project:
+No cloud credentials are required by default: `pip install -r requirements.txt` gets you a working local pipeline against SQLite. Run each step from the repo root:
 
-1.  **`generate_data.py`**: Creates synthetic data and uploads it to Azure.
-2.  **`extract_features.py`**: Pulls data from the DB and creates the consolidated dataset with advanced features.
-3.  **`eda_analise.py`**: Generates exploratory analysis plots to understand risk patterns.
-4.  **`treinar_modelo.py`**: Handles training, model comparison, and saves the best `.pkl`.
-5.  **`simular_credito.py`**: Interface to test approval for new hypothetical customers.
-6.  **`explicar_decisao.py`**: Generates the transparency report for the customer.
+1.  **`python -m src.data.generate`**: Creates synthetic banking data. Writes to a local SQLite database (`data/credito.db`) by default; set `DB_BACKEND=azure` (plus `AZURE_SQL_*` env vars) to target Azure SQL instead.
+2.  **`python -m src.data.extract`**: Pulls data from the configured DB backend and creates the consolidated dataset with advanced features (`data/dataset_credito_consolidado.csv`).
+3.  **`python -m src.reports.eda`**: Generates exploratory analysis plots to understand risk patterns (`reports/figures/`).
+4.  **`python -m src.model.train`**: Handles training, model comparison, and saves the best model to `models/`. *(Not run automatically — see the Roadmap note above on why the shipped `models/*.pkl` files aren't regenerated by this refactor.)*
+5.  **`python -m src.model.simulate`**: CLI to test approval for a hypothetical customer.
+6.  **`python -m src.explain.local_explainer`**: Generates the transparency report for the customer.
+
+A fully worked example lives in `tests/conftest.py`'s `sample_customer_payload` fixture, which mirrors the field names the API and CLI both expect.
 
 ---
 
