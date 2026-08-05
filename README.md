@@ -46,7 +46,7 @@ This project is under active evolution, moving from a standalone modeling pipeli
 - [x] **Phase 1 — Inference API:** FastAPI service (`/predict`, `/explain`, `/health`) with Pydantic-validated input and auto-generated Swagger docs.
 - [x] **Phase 2 — Containerization:** multi-stage `Dockerfile` and `docker-compose.yml`.
 - [x] **Phase 3 — CI/CD:** GitHub Actions workflow running tests, linting, and a Docker build on every push/PR.
-- [ ] **Phase 4 — LLM explainability:** `/explain-natural` endpoint that turns the technical risk factors into a natural-language explanation for the customer, grounded in a small retrieval-augmented knowledge base (LGPD + credit-policy snippets).
+- [x] **Phase 4 — LLM explainability:** `/explain-natural` endpoint that turns the technical risk factors into a natural-language explanation for the customer, grounded in a small retrieval-augmented knowledge base (LGPD + credit-policy snippets).
 - [ ] **Phase 5 — Monitoring:** synthetic drift simulation plus a Streamlit dashboard tracking risk-score drift and approval-rate trends over time.
 - [ ] **Phase 6 — Public deploy:** not part of this iteration; the API/Dockerfile are deploy-ready, but provisioning a live cloud endpoint is left as a follow-up.
 - [ ] **Phase 7 — Promotion:** the architecture diagram below is included, but the LinkedIn post series and CV updates are left as a follow-up, outside the scope of this repository.
@@ -77,6 +77,30 @@ No cloud credentials are required by default: `pip install -r requirements.txt` 
 6.  **`python -m src.explain.local_explainer`**: Generates the transparency report for the customer.
 
 A fully worked example lives in `tests/conftest.py`'s `sample_customer_payload` fixture, which mirrors the field names the API and CLI both expect.
+
+---
+
+## 🌐 Running the API
+
+```bash
+uvicorn src.api.main:app --reload
+```
+
+Then open `http://localhost:8000/docs` for interactive Swagger docs, or:
+
+```bash
+curl -X POST http://localhost:8000/predict -H "Content-Type: application/json" -d '{
+  "age": 25, "monthly_income": 2500.0, "employment_months": 6, "dependents": 3,
+  "bureau_score": 350, "negative_records_count": 2, "total_negative_amount": 1500.0,
+  "cpf_inquiries_90d": 5, "worst_delinquency_days": 45, "internal_debt_balance": 1200.0,
+  "relationship_days": 100, "requested_amount": 5000.0, "term_months": 12,
+  "spending_90d": 1500.0, "income_90d": 2500.0, "transactions_90d": 10,
+  "spending_30d": 800.0, "credit_limit_total": 2000.0, "account_balance_total": 9130.54,
+  "marital_status": "single", "education_level": "high_school"
+}'
+```
+
+`POST /explain-natural` uses the same payload and returns a natural-language explanation. Set `OPENAI_API_KEY` in a `.env` file (see `.env.example`) to use a real LLM call with retrieval-augmented context; leave it unset to get the deterministic offline stub.
 
 ---
 
