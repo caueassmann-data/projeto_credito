@@ -1,0 +1,17 @@
+.venv
+.git
+.github
+__pycache__
+**/__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+tests/
+nextStep.md
+.env
+.env.example
+data/*.db
+data/monitoring/
+reports/
+*.md
+uv.lock
