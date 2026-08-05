@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import pytest
+from fastapi.testclient import TestClient
+
+from src.api.main import app
 
 
 @pytest.fixture
@@ -32,6 +35,13 @@ def sample_customer_payload() -> dict:
         "marital_status": "single",
         "education_level": "high_school",
     }
+
+
+@pytest.fixture
+def api_client():
+    """A TestClient with the app's lifespan (model loading) triggered."""
+    with TestClient(app) as client:
+        yield client
 
 
 @pytest.fixture(autouse=True)
