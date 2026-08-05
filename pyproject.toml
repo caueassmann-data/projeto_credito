@@ -19,6 +19,7 @@ dependencies = [
     "openai>=1.54.0",
     "streamlit==1.39.0",  # pinned: newer releases (1.40+) ship an experimental Starlette-based
                           # server whose gzip middleware wrapper breaks against current starlette
+    "mlflow>=2.17.0",
 ]
 
 # pyodbc requires a native ODBC driver installed on the host and is only

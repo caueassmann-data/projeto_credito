@@ -27,3 +27,4 @@ openai>=1.54.0
 # Pinned exactly: streamlit>=1.40 ships an experimental Starlette-based
 # server whose gzip middleware wrapper breaks against current starlette.
 streamlit==1.39.0
+mlflow>=2.17.0
