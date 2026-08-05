@@ -50,6 +50,7 @@ This project is under active evolution, moving from a standalone modeling pipeli
 - [x] **Phase 5 — Monitoring:** synthetic drift simulation plus a Streamlit dashboard tracking risk-score drift and approval-rate trends over time.
 - [ ] **Phase 6 — Public deploy:** not part of this iteration; the API/Dockerfile are deploy-ready, but provisioning a live cloud endpoint is left as a follow-up.
 - [ ] **Phase 7 — Promotion:** the architecture diagram below is included, but the LinkedIn post series and CV updates are left as a follow-up, outside the scope of this repository.
+- [x] **MLOps hardening:** an audit trail for LGPD-style "right to explanation" requests, MLflow experiment tracking + model registry, Evidently-based statistical drift detection with an automated retrain-recommendation policy, and a scheduled GitHub Actions check that opens an issue when retraining looks warranted. See "Audit Trail & MLOps" below.
 
 **A note on the trained model:** the `models/*.pkl` files were produced by the original (pre-refactor) training run against a specific, unseeded synthetic population. This refactor intentionally reuses those artifacts as-is rather than retraining, so the metrics documented below (and the XGBoost-vs-RandomForest / 15%-threshold narrative) stay accurate. New code (`src/data/generate.py`) is seeded for reproducibility going forward, but regenerating the model is a deliberate, separate action (`python -m src.model.train`), not an automatic side effect of this refactor.
 
@@ -73,8 +74,10 @@ flowchart LR
     subgraph ML["Modeling"]
         direction TB
         TRAIN["src/model/train.py"]
-        PKL[("models/*.pkl")]
+        PKL[("models/*.pkl\n(served by default)")]
+        MLFLOW[("MLflow tracking +\nmodel registry (staging)")]
         CSV --> TRAIN --> PKL
+        TRAIN --> MLFLOW
     end
 
     subgraph FEAT["Canonical Features"]
@@ -87,6 +90,11 @@ flowchart LR
         EXPLAIN["POST /explain"]
         NATURAL["POST /explain-natural"]
         HEALTH["GET /health"]
+        AUDIT["GET /audit/{request_id}"]
+    end
+
+    subgraph AUDITLOG["Audit Trail"]
+        AUDITDB[("audit_log table\nrequest_id -> decision")]
     end
 
     subgraph LLM["LLM + RAG"]
@@ -99,20 +107,27 @@ flowchart LR
     subgraph MON["Monitoring (Streamlit)"]
         direction TB
         DRIFT["src/monitoring/simulate_drift.py"]
+        EVID["Evidently drift detection\n+ retrain policy"]
         DASH["src/monitoring/dashboard.py"]
-        DRIFT --> DASH
+        DRIFT --> EVID --> DASH
     end
 
     PKL --> API
+    MLFLOW -.MODEL_SOURCE=mlflow.-> API
     ENG --> API
     ENG --> EXT
     ENG --> DRIFT
     NATURAL --> LLM
     RAG --> OPENAI
+    PREDICT --> AUDITDB
+    EXPLAIN --> AUDITDB
+    NATURAL --> AUDITDB
+    AUDITDB --> AUDIT
 
     DOCKER["Dockerfile + docker-compose.yml"] -.packages.-> API
     DOCKER -.packages.-> MON
     CI["GitHub Actions CI\n(pytest + ruff + docker build)"] -.validates.-> API
+    SCHED["Scheduled drift-monitor.yml\n(weekly + on demand)"] -.checks & alerts.-> EVID
 ```
 
 No cloud credentials or paid API key are required for any of this to run: the default backend is SQLite, and `/explain-natural` falls back to a deterministic offline stub whenever `OPENAI_API_KEY` is unset — which is also how the test suite and CI exercise it. Public cloud deployment (Phase 6) and the promotional follow-ups (Phase 7's LinkedIn/CV items) are intentionally left out of this iteration.
@@ -189,6 +204,30 @@ streamlit run src/monitoring/dashboard.py
 ```
 
 The first command generates synthetic "production batches" with gradually increasing risk (simulated drift) and scores them with the deployed model; the second opens a dashboard tracking risk-score drift, approval-rate trends, and a comparison against the original training-time metrics.
+
+## 🔐 Audit Trail & MLOps
+
+Three things a credit-scoring system needs beyond "the model works": a way to answer *why* a specific decision was made after the fact, a way to know *which* model version made it, and a way to notice when the model stops fitting reality.
+
+**Audit trail (LGPD Art. 20 "right to explanation").** Every `/predict`, `/explain`, and `/explain-natural` call is logged -- inputs, score, decision, technical factors, and (for the natural-language endpoint) the exact text shown to the customer -- and returns a `request_id`. `GET /audit/{request_id}` replays that record later:
+
+```bash
+curl http://localhost:8000/audit/<request_id-from-a-previous-response>
+```
+
+This is the concrete mechanism behind "the customer can request a human review": without it, the API would answer once and forget.
+
+**MLflow (experiment tracking + model registry).** `python -m src.model.train` now logs params/metrics for every candidate model to a local MLflow store (`data/mlflow.db` + `data/mlartifacts/`) and registers the winner under the `"staging"` alias -- it does **not** overwrite the shipped `models/*.pkl` the API serves by default. Inspect runs with:
+
+```bash
+mlflow ui --backend-store-uri sqlite:///data/mlflow.db
+```
+
+To actually serve a newly trained candidate instead of the shipped pickle, set `MODEL_SOURCE=mlflow` before starting the API. MLflow was chosen over jumping straight to a managed platform because Azure ML's own tracking API *is* the MLflow tracking API -- pointing this at a managed Azure ML workspace later is a tracking-URI change, not a rewrite.
+
+**Statistical drift detection (Evidently) + retrain policy.** `src/monitoring/simulate_drift.py` now runs each synthetic batch through Evidently's per-feature Kolmogorov-Smirnov/chi-squared tests (not just a mean-score trend) and persists the result to a `drift_reports` table. `should_recommend_retrain()` flags a real signal -- dataset drift detected in 2+ consecutive batches, not a single noisy one -- and the dashboard surfaces it as a "retrain recommended" banner.
+
+**Closing the loop.** `.github/workflows/drift-monitor.yml` runs on a weekly schedule (and on demand via `workflow_dispatch`): it simulates traffic, checks the retrain policy, and opens a GitHub issue automatically if retraining looks warranted -- deduplicated so it won't spam a new issue every week while drift persists. This runs against synthetic traffic (no real production data exists for a portfolio project), but the same `should_recommend_retrain()` check is what a real deployment would point at production inference logs instead.
 
 ---
 
