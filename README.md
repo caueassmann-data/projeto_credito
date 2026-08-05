@@ -47,7 +47,7 @@ This project is under active evolution, moving from a standalone modeling pipeli
 - [x] **Phase 2 — Containerization:** multi-stage `Dockerfile` and `docker-compose.yml`.
 - [x] **Phase 3 — CI/CD:** GitHub Actions workflow running tests, linting, and a Docker build on every push/PR.
 - [x] **Phase 4 — LLM explainability:** `/explain-natural` endpoint that turns the technical risk factors into a natural-language explanation for the customer, grounded in a small retrieval-augmented knowledge base (LGPD + credit-policy snippets).
-- [ ] **Phase 5 — Monitoring:** synthetic drift simulation plus a Streamlit dashboard tracking risk-score drift and approval-rate trends over time.
+- [x] **Phase 5 — Monitoring:** synthetic drift simulation plus a Streamlit dashboard tracking risk-score drift and approval-rate trends over time.
 - [ ] **Phase 6 — Public deploy:** not part of this iteration; the API/Dockerfile are deploy-ready, but provisioning a live cloud endpoint is left as a follow-up.
 - [ ] **Phase 7 — Promotion:** the architecture diagram below is included, but the LinkedIn post series and CV updates are left as a follow-up, outside the scope of this repository.
 
@@ -101,6 +101,32 @@ curl -X POST http://localhost:8000/predict -H "Content-Type: application/json" -
 ```
 
 `POST /explain-natural` uses the same payload and returns a natural-language explanation. Set `OPENAI_API_KEY` in a `.env` file (see `.env.example`) to use a real LLM call with retrieval-augmented context; leave it unset to get the deterministic offline stub.
+
+## 🐳 Running with Docker
+
+```bash
+docker compose up --build
+```
+
+This starts the API on `http://localhost:8000` and the monitoring dashboard on `http://localhost:8501`. Or run just the API image directly:
+
+```bash
+docker build -t projeto-credito-api .
+docker run -p 8000:8000 projeto-credito-api
+```
+
+## ✅ CI/CD
+
+Every push and pull request runs `.github/workflows/ci.yml`: `ruff` linting, the full `pytest` suite (against SQLite, with `OPENAI_API_KEY` unset so no secret is required), and a Docker build.
+
+## 📉 Monitoring Dashboard
+
+```bash
+python -m src.monitoring.simulate_drift --batches 6
+streamlit run src/monitoring/dashboard.py
+```
+
+The first command generates synthetic "production batches" with gradually increasing risk (simulated drift) and scores them with the deployed model; the second opens a dashboard tracking risk-score drift, approval-rate trends, and a comparison against the original training-time metrics.
 
 ---
 
