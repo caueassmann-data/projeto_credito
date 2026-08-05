@@ -1,0 +1,70 @@
+name: Drift Monitor
+
+# Closes the MLOps loop: periodically checks whether the deployed model's
+# input distribution has drifted from the training-data reference and, if
+# drift persists across consecutive checks, opens a GitHub issue instead
+# of relying on someone remembering to look at the dashboard.
+#
+# This currently runs against *synthetic* simulated traffic
+# (src/monitoring/simulate_drift.py) as a demonstration of the alerting
+# pipeline -- there's no real production traffic for a portfolio project.
+# Wiring the same should_recommend_retrain() check to real inference logs
+# (see src/audit/logger.py) instead of a fresh synthetic simulation each
+# run is the natural next step for an actual deployment.
+
+on:
+  schedule:
+    - cron: "0 9 * * 1" # every Monday at 09:00 UTC
+  workflow_dispatch: # manual trigger, e.g. to demo the alert on demand
+
+permissions:
+  issues: write
+
+jobs:
+  check-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Simulate traffic and check whether retraining is recommended
+        id: drift
+        env:
+          DB_BACKEND: sqlite
+        run: |
+          python -m src.monitoring.simulate_drift --batches 6
+          RETRAIN=$(python -c 'from src.monitoring.drift_detection import should_recommend_retrain; print("true" if should_recommend_retrain() else "false")')
+          echo "retrain=$RETRAIN" >> "$GITHUB_OUTPUT"
+
+      - name: Check for an already-open drift alert
+        if: steps.drift.outputs.retrain == 'true'
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          count=$(gh issue list --label drift-alert --state open --json number --jq 'length')
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+
+      - name: Open a retrain-recommended issue
+        if: steps.drift.outputs.retrain == 'true' && steps.existing.outputs.count == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create \
+            --title "Model retrain recommended: data drift detected" \
+            --label drift-alert \
+            --body "The scheduled drift monitor detected statistically significant data drift (Evidently K-S/chi-squared tests vs. the training-data reference) in 2 or more consecutive batches.
+
+          Next steps:
+          1. Run \`python -m src.monitoring.simulate_drift --batches 6\` and \`streamlit run src/monitoring/dashboard.py\` to inspect which features drifted.
+          2. If it looks real (not noise), retrain with \`python -m src.model.train\` and review the new run in MLflow (\`mlflow ui --backend-store-uri sqlite:///data/mlflow.db\`).
+          3. Promote the new model version's alias from \`staging\` to \`production\` once validated, and close this issue.
+
+          This check currently runs against synthetic simulated traffic as a demonstration of the alerting pipeline; wiring it to real inference logs (\`src/audit/logger.py\`) is the natural next step for a live deployment."
