@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     openai_api_key: str | None = None
     openai_model: str = "gpt-4o-mini"
 
+    # API key auth. When unset (the default -- local dev, tests, CI),
+    # /predict, /explain, /explain-natural, and /audit are open. Setting
+    # API_KEY (e.g. in a cloud deployment) requires every request to send
+    # a matching X-API-Key header -- see src.api.dependencies.require_api_key.
+    api_key: str | None = None
+
 
 # Module-level default for general (non-security-sensitive) settings like
 # DB_BACKEND. Code paths that decide behaviour based on OPENAI_API_KEY

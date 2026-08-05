@@ -12,8 +12,9 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
+from src.api.dependencies import require_api_key
 from src.api.routers import audit, explain, health, predict
 from src.model.registry import ModelRegistry
 
@@ -36,7 +37,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.include_router(health.router, tags=["health"])
-app.include_router(predict.router, tags=["predict"])
-app.include_router(explain.router, tags=["explain"])
-app.include_router(audit.router, tags=["audit"])
+app.include_router(health.router, tags=["health"])  # left open for load-balancer/uptime probes
+app.include_router(predict.router, tags=["predict"], dependencies=[Depends(require_api_key)])
+app.include_router(explain.router, tags=["explain"], dependencies=[Depends(require_api_key)])
+app.include_router(audit.router, tags=["audit"], dependencies=[Depends(require_api_key)])

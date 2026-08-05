@@ -179,6 +179,8 @@ curl -X POST http://localhost:8000/predict -H "Content-Type: application/json" -
 
 `POST /explain-natural` uses the same payload and returns a natural-language explanation. Set `OPENAI_API_KEY` in a `.env` file (see `.env.example`) to use a real LLM call with retrieval-augmented context; leave it unset to get the deterministic offline stub.
 
+**Auth:** `/predict`, `/explain`, `/explain-natural`, and `/audit` are open by default (fine for local dev). Set `API_KEY` in `.env` before deploying anywhere reachable from outside your machine -- every request then needs a matching `X-API-Key` header, or it gets a 401. `/health` is always open, for load-balancer probes.
+
 ## 🐳 Running with Docker
 
 ```bash
