@@ -70,6 +70,7 @@ class CustomerInput(BaseModel):
 
 
 class PredictResponse(BaseModel):
+    request_id: str = Field(..., description="Audit trail ID -- fetch via GET /audit/{request_id}")
     risk_score: float
     decision: Literal["approved", "denied"]
     threshold_used: float
@@ -82,12 +83,14 @@ class ExplanationFactor(BaseModel):
 
 
 class ExplainResponse(BaseModel):
+    request_id: str = Field(..., description="Audit trail ID -- fetch via GET /audit/{request_id}")
     risk_score: float
     decision: Literal["approved", "denied"]
     top_factors: list[ExplanationFactor]
 
 
 class ExplainNaturalResponse(BaseModel):
+    request_id: str = Field(..., description="Audit trail ID -- fetch via GET /audit/{request_id}")
     risk_score: float
     decision: Literal["approved", "denied"]
     explanation_text: str
@@ -98,3 +101,22 @@ class ExplainNaturalResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: Literal["ok"]
     model_loaded: bool
+
+
+class AuditRecordResponse(BaseModel):
+    """Full record of a past decision -- what a "right to explanation"
+    request under LGPD Art. 20 would need to answer."""
+
+    request_id: str
+    timestamp: str
+    endpoint: str
+    input_payload: dict
+    risk_score: float
+    decision: Literal["approved", "denied"]
+    threshold_used: float
+    top_factors: list[ExplanationFactor] | None = None
+    explanation_text: str | None = None
+    explanation_source: Literal["llm", "stub"] | None = None
+    citations: list[str] | None = None
+    model_source: str | None = None
+    model_version: str | None = None

@@ -22,12 +22,14 @@ DECISION_THRESHOLD = 0.15
 class ModelRegistry:
     model: object
     model_columns: list[str]
+    source: str = "pkl"
+    version: str = "unversioned"
 
     @classmethod
     def load(cls) -> ModelRegistry:
         model = joblib.load(MODEL_PKL)
         model_columns = joblib.load(MODEL_COLUMNS_PKL)
-        return cls(model=model, model_columns=model_columns)
+        return cls(model=model, model_columns=model_columns, source="pkl", version="unversioned")
 
     def predict_risk(self, customer: dict) -> float:
         """Return the model's predicted probability of default for one customer."""

@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from src.api.routers import explain, health, predict
+from src.api.routers import audit, explain, health, predict
 from src.model.registry import ModelRegistry
 
 
@@ -39,3 +39,4 @@ app = FastAPI(
 app.include_router(health.router, tags=["health"])
 app.include_router(predict.router, tags=["predict"])
 app.include_router(explain.router, tags=["explain"])
+app.include_router(audit.router, tags=["audit"])
