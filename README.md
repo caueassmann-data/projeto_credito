@@ -9,7 +9,7 @@ This project simulates a complete banking credit analysis pipeline, integrating 
 ## 🚀 Project Architecture
 
 The project was built using the following layers:
-1.  **Database (SQLite by default, Azure SQL optional):** Relational storage with 6 tables simulating a banking ecosystem (Customers, Accounts, Transactions, Internal History, External Bureau, and Credit Applications). The original design targeted Azure SQL exclusively; it's now the opt-in backend (`DB_BACKEND=azure`), with a local SQLite file as the zero-setup default.
+1.  **Database (SQLite by default, Azure SQL optional):** Relational storage with 6 tables simulating a banking ecosystem (Customers, Accounts, Transactions, Internal History, External Bureau, and Credit Applications). The original design targeted Azure SQL exclusively; it's now the opt-in backend (`DB_BACKEND=azure`), with a local SQLite file as the zero-setup default -- see the "Full-Stack Architecture" section below for how this fits into the API/LLM/monitoring layers added since.
 2.  **Data Ingestion:** Generation of 2,000 realistic records using the `Faker` library in Python and optimized ingestion via `fast_executemany`.
 3.  **Feature Engineering:** Data extraction and transformation via SQL and Pandas to create predictive variables.
 4.  **Machine Learning:** Model comparison (XGBoost vs. Random Forest) with 5-fold cross-validation.
@@ -53,7 +53,69 @@ This project is under active evolution, moving from a standalone modeling pipeli
 
 **A note on the trained model:** the `models/*.pkl` files were produced by the original (pre-refactor) training run against a specific, unseeded synthetic population. This refactor intentionally reuses those artifacts as-is rather than retraining, so the metrics documented below (and the XGBoost-vs-RandomForest / 15%-threshold narrative) stay accurate. New code (`src/data/generate.py`) is seeded for reproducibility going forward, but regenerating the model is a deliberate, separate action (`python -m src.model.train`), not an automatic side effect of this refactor.
 
-**A fix along the way:** the original CLI simulator computed one derived feature (recent spending trend) with a slightly different formula than the one used to build the training data, and silently defaulted two required fields to zero. Both are fixed by routing every caller through a single canonical module, `src/features/engineering.py`.
+**A fix along the way:** the original CLI simulator computed one derived feature (recent spending trend) with a slightly different formula than the one used to build the training data, and silently defaulted two required fields to zero. Both are fixed by routing every caller — extraction, the CLI, the API, and the monitoring simulator — through a single canonical module, `src/features/engineering.py`.
+
+---
+
+## 🏗️ Full-Stack Architecture
+
+```mermaid
+flowchart LR
+    subgraph Data["Data Layer"]
+        direction TB
+        DB[("SQLite (default)\nor Azure SQL")]
+        GEN["src/data/generate.py"]
+        EXT["src/data/extract.py"]
+        CSV["data/dataset_credito_consolidado.csv"]
+        GEN --> DB --> EXT --> CSV
+    end
+
+    subgraph ML["Modeling"]
+        direction TB
+        TRAIN["src/model/train.py"]
+        PKL[("models/*.pkl")]
+        CSV --> TRAIN --> PKL
+    end
+
+    subgraph FEAT["Canonical Features"]
+        ENG["src/features/engineering.py"]
+    end
+
+    subgraph API["Inference API (FastAPI)"]
+        direction TB
+        PREDICT["POST /predict"]
+        EXPLAIN["POST /explain"]
+        NATURAL["POST /explain-natural"]
+        HEALTH["GET /health"]
+    end
+
+    subgraph LLM["LLM + RAG"]
+        direction TB
+        OPENAI["OpenAI (if OPENAI_API_KEY set)"]
+        STUB["Deterministic offline stub"]
+        RAG["TF-IDF retrieval over\nLGPD / policy knowledge base"]
+    end
+
+    subgraph MON["Monitoring (Streamlit)"]
+        direction TB
+        DRIFT["src/monitoring/simulate_drift.py"]
+        DASH["src/monitoring/dashboard.py"]
+        DRIFT --> DASH
+    end
+
+    PKL --> API
+    ENG --> API
+    ENG --> EXT
+    ENG --> DRIFT
+    NATURAL --> LLM
+    RAG --> OPENAI
+
+    DOCKER["Dockerfile + docker-compose.yml"] -.packages.-> API
+    DOCKER -.packages.-> MON
+    CI["GitHub Actions CI\n(pytest + ruff + docker build)"] -.validates.-> API
+```
+
+No cloud credentials or paid API key are required for any of this to run: the default backend is SQLite, and `/explain-natural` falls back to a deterministic offline stub whenever `OPENAI_API_KEY` is unset — which is also how the test suite and CI exercise it. Public cloud deployment (Phase 6) and the promotional follow-ups (Phase 7's LinkedIn/CV items) are intentionally left out of this iteration.
 
 ---
 
