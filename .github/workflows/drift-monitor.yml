@@ -1,20 +1,23 @@
 name: Drift Monitor
 
-# Closes the MLOps loop: periodically checks whether the deployed model's
-# input distribution has drifted from the training-data reference and, if
-# drift persists across consecutive checks, opens a GitHub issue instead
-# of relying on someone remembering to look at the dashboard.
+# Demonstrates closing the MLOps loop: checks whether the deployed
+# model's input distribution has drifted from the training-data
+# reference and, if drift persists across consecutive checks, opens a
+# GitHub issue instead of relying on someone remembering to look at the
+# dashboard.
 #
-# This currently runs against *synthetic* simulated traffic
-# (src/monitoring/simulate_drift.py) as a demonstration of the alerting
-# pipeline -- there's no real production traffic for a portfolio project.
-# Wiring the same should_recommend_retrain() check to real inference logs
-# (see src/audit/logger.py) instead of a fresh synthetic simulation each
-# run is the natural next step for an actual deployment.
+# Manual trigger only (Actions tab -> Drift Monitor -> Run workflow) --
+# this runs against *synthetic* simulated traffic
+# (src/monitoring/simulate_drift.py), since there's no real production
+# traffic for a portfolio project with no live deployment. A real
+# deployment would restore the `schedule:` trigger below and point
+# should_recommend_retrain() at real inference logs (src/audit/logger.py)
+# instead of a fresh synthetic simulation each run.
+#
+#   schedule:
+#     - cron: "0 9 * * 1" # every Monday at 09:00 UTC
 
 on:
-  schedule:
-    - cron: "0 9 * * 1" # every Monday at 09:00 UTC
   workflow_dispatch: # manual trigger, e.g. to demo the alert on demand
 
 permissions:

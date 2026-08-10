@@ -127,7 +127,7 @@ flowchart LR
     DOCKER["Dockerfile + docker-compose.yml"] -.packages.-> API
     DOCKER -.packages.-> MON
     CI["GitHub Actions CI\n(pytest + ruff + docker build)"] -.validates.-> API
-    SCHED["Scheduled drift-monitor.yml\n(weekly + on demand)"] -.checks & alerts.-> EVID
+    SCHED["drift-monitor.yml\n(manual trigger)"] -.checks & alerts.-> EVID
 ```
 
 No cloud credentials or paid API key are required for any of this to run: the default backend is SQLite, and `/explain-natural` falls back to a deterministic offline stub whenever `OPENAI_API_KEY` is unset — which is also how the test suite and CI exercise it. Public cloud deployment (Phase 6) and the promotional follow-ups (Phase 7's LinkedIn/CV items) are intentionally left out of this iteration.
@@ -229,7 +229,7 @@ To actually serve a newly trained candidate instead of the shipped pickle, set `
 
 **Statistical drift detection (Evidently) + retrain policy.** `src/monitoring/simulate_drift.py` now runs each synthetic batch through Evidently's per-feature Kolmogorov-Smirnov/chi-squared tests (not just a mean-score trend) and persists the result to a `drift_reports` table. `should_recommend_retrain()` flags a real signal -- dataset drift detected in 2+ consecutive batches, not a single noisy one -- and the dashboard surfaces it as a "retrain recommended" banner.
 
-**Closing the loop.** `.github/workflows/drift-monitor.yml` runs on a weekly schedule (and on demand via `workflow_dispatch`): it simulates traffic, checks the retrain policy, and opens a GitHub issue automatically if retraining looks warranted -- deduplicated so it won't spam a new issue every week while drift persists. This runs against synthetic traffic (no real production data exists for a portfolio project), but the same `should_recommend_retrain()` check is what a real deployment would point at production inference logs instead.
+**Closing the loop.** `.github/workflows/drift-monitor.yml` (manual trigger -- Actions tab -> Drift Monitor -> Run workflow) simulates traffic, checks the retrain policy, and opens a GitHub issue automatically if retraining looks warranted, deduplicated against any already-open alert. It runs against synthetic traffic (no real production data exists for a portfolio project with no live deployment), but the same `should_recommend_retrain()` check is what a real deployment would point at production inference logs instead -- at which point restoring the commented-out weekly `schedule:` trigger in the workflow file would make sense.
 
 ---
 
